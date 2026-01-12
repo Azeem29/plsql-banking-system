@@ -1,0 +1,128 @@
+ACCOUNTS TABLE;
+
+CREATE TABLE accounts (
+    account_id   NUMBER PRIMARY KEY,
+    customer_name VARCHAR2(50),
+    balance      NUMBER CHECK (balance >= 0)
+);
+
+TRANSACTION TABLE;
+
+CREATE TABLE transactions (
+    txn_id      NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    account_id  NUMBER,
+    txn_type    VARCHAR2(20),
+    amount      NUMBER,
+    txn_date    DATE DEFAULT SYSDATE
+);
+
+
+INSERT INTO accounts VALUES (101, 'Azeem', 5000);
+INSERT INTO accounts VALUES (102, 'Rahul', 3000);
+INSERT INTO accounts VALUES (103, 'Neha', 12000);
+INSERT INTO accounts VALUES (104, 'Rohit', 8500);
+INSERT INTO accounts VALUES (105, 'Priya', 15000);
+INSERT INTO accounts VALUES (106, 'AAjay', 5000);
+INSERT INTO accounts VALUES (107, 'priya', 3000);
+INSERT INTO accounts VALUES (108, 'Saba', 12000);
+INSERT INTO accounts VALUES (109, 'Raj', 8500);
+INSERT INTO accounts VALUES (110, 'Rahul', 15000)
+
+COMMIT;
+
+Create Stored Procedure (Business Logic)
+
+CREATE OR REPLACE PROCEDURE bank_transaction (
+    p_account_id IN NUMBER,
+    p_amount     IN NUMBER,
+    p_type       IN VARCHAR2
+) AS
+    v_balance accounts.balance%TYPE;
+BEGIN
+    SELECT balance INTO v_balance
+    FROM accounts
+    WHERE account_id = p_account_id
+    FOR UPDATE;
+
+    IF p_type = 'DEPOSIT' THEN
+        UPDATE accounts
+        SET balance = balance + p_amount
+        WHERE account_id = p_account_id;
+
+    ELSIF p_type = 'WITHDRAW' THEN
+        IF v_balance < p_amount THEN
+            RAISE_APPLICATION_ERROR(-20001, 'Insufficient balance');
+        END IF;
+
+        UPDATE accounts
+        SET balance = balance - p_amount
+        WHERE account_id = p_account_id;
+    ELSE
+        RAISE_APPLICATION_ERROR(-20002, 'Invalid transaction type');
+    END IF;
+
+    COMMIT;
+END;
+/
+
+Create Trigger (Auto-Logging)
+
+CREATE OR REPLACE TRIGGER trg_transaction_log
+AFTER UPDATE OF balance ON accounts
+FOR EACH ROW
+BEGIN
+    INSERT INTO transactions (account_id, txn_type, amount)
+    VALUES (
+        :OLD.account_id,
+        CASE
+            WHEN :NEW.balance > :OLD.balance THEN 'DEPOSIT'
+            ELSE 'WITHDRAW'
+        END,
+        ABS(:NEW.balance - :OLD.balance)
+    );
+END;
+/
+
+
+Execute the Project (THIS IS THE DEMO TEST)
+
+#Deposit 
+
+BEGIN
+  bank_transaction(101, 2000, 'DEPOSIT');
+END;
+/
+
+
+#Withdraw
+
+BEGIN
+  bank_transaction(101, 1500, 'WITHDRAW');
+END;
+/
+
+#Invalid
+
+BEGIN
+  bank_transaction(102, 10000, 'WITHDRAW');
+END;
+/
+
+VIEW RESULTS###
+
+SELECT * FROM accounts;
+
+Transaction history
+
+SELECT * FROM transactions
+ORDER BY txn_date DESC;
+
+
+###Conclusion:
+
+I implemented a Banking Transaction System in Oracle SQL Developer using PL/SQL.
+I created tables, a stored procedure for deposit and withdrawal with validation, and a trigger to automatically log transactions. I used FOR UPDATE, exception handling, and transaction control to maintain data integrity.
+
+
+
+
